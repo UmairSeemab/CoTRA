@@ -1,3 +1,40 @@
+# Single rectangular, uncompressed raw RNA count table.
+cotra_read_cell_counts <- function(path, filename=basename(path)) {
+  ext <- tolower(tools::file_ext(filename))
+  if (!ext %in% c("csv","tsv","txt")) stop("Choose CSV or tab-separated TSV/TXT.")
+  sep <- if (ext=="csv") "," else "\t"
+  if (file.size(path)>100*1024^2) stop("Text table exceeds 100 MiB. Use a sparse input.")
+  widths <- utils::count.fields(path,sep=sep,quote='"',comment.char="",blank.lines.skip=TRUE)
+  if (length(widths)<3 || anyNA(widths) || length(unique(widths))!=1 || widths[1]<3)
+    stop("Use a rectangular table with a header, gene IDs and at least two cells and two genes.")
+  if ((length(widths)-1)*as.numeric(widths[1]-1)>2e7) stop("Over 20 million entries. Use a sparse input.")
+  d <- utils::read.table(path,header=TRUE,sep=sep,quote='"',comment.char="",
+       colClasses="character",check.names=FALSE,row.names=NULL,na.strings=NULL,
+       fileEncoding="UTF-8-BOM",fill=FALSE)
+  genes <- trimws(d[[1]])
+  cells <- trimws(names(d)[-1])
+  if (anyNA(genes)||any(!nzchar(genes))||anyDuplicated(genes)) stop("Missing or repeated gene IDs.")
+  if (anyNA(cells)||any(!nzchar(cells))||anyDuplicated(cells)) stop("Missing or repeated cell IDs.")
+  if (any(grepl("[_|]",genes))) stop("Seurat can rename genes containing underscores or pipes. Supply unique compatible IDs.")
+  m <- vapply(d[-1],function(v) {
+    z <- suppressWarnings(as.numeric(v))
+    if (any(!is.finite(z))||any(z<0 | z!=floor(z) | z>2^53-1))
+      stop("Counts must be finite nonnegative whole numbers.")
+    z
+  }, numeric(nrow(d)))
+  dimnames(m) <- list(genes,cells)
+  if (any(colSums(m)==0)) stop("Remove cells with zero total counts.")
+  Matrix::Matrix(m,sparse=TRUE)
+}
+
+cotra_text_seurat <- function(path,filename) {
+  m <- cotra_read_cell_counts(path,filename)
+  obj <- Seurat::CreateSeuratObject(counts=m,assay="RNA",project="CoTRA",min.cells=0,min.features=0)
+  if (!identical(rownames(obj),rownames(m)) || !identical(colnames(obj),colnames(m)))
+    stop("Gene or cell IDs changed during Seurat conversion.")
+  obj
+}
+
 # ==========================================================
 # modules/sc/import.R
 # CoTRA scRNA-seq Import Module
@@ -93,6 +130,7 @@ mod_sc_import_ui <- function(id) {
             ns("type_import"),
             label = "Select input type",
             choices = c(
+              "Gene-by-cell counts (.csv, .tsv, .txt)" = "textcounts",
               "CellRanger output" = "cellranger",
               "10x Genomics HDF5 (.h5)" = "h5",
               "Seurat R object (.rds)" = "rds",
@@ -114,6 +152,11 @@ mod_sc_import_ui <- function(id) {
       )
     ),
     
+    conditionalPanel(
+      condition = "input.type_import == 'textcounts'", ns = ns,
+      helpText("One raw count matrix per upload. Rows are genes and columns are cells. Supply a gene ID column and unique cell headers. Use comma-separated CSV or tab-separated TSV/TXT. Do not upload TPM, FPKM or log-normalized values. Maximum 100 MiB and 20 million counts including zero entries."),
+      fileInput(ns("text_counts"),"Raw gene-by-cell counts",accept=c(".csv",".tsv",".txt"))
+    ),
     conditionalPanel(
       condition = "input.type_import == 'cellranger'",
       ns = ns,
@@ -725,6 +768,16 @@ mod_sc_import_server <- function(id) {
       out
     }
     
+    saved_norm <- function(x) {
+      layers <- function(a) tryCatch(SeuratObject::Layers(x[[a]],search=NA),error=function(e) character())
+      has <- function(a) any(grepl("^data([.]|$)",layers(a)))
+      cmds <- tryCatch(names(x@commands),error=function(e) character())
+      method <- x@misc$CoTRA_norm_method
+      if(has("RNA") && (identical(method,"LogNormalize") || any(grepl("^NormalizeData[.]RNA($|[.])",cmds)))) return(TRUE)
+      if(has("SCT") && (identical(method,"SCTransform") || any(grepl("^SCTransform",cmds)))) return(TRUE)
+      if(has("RNA") || has("SCT")) return(NA)
+      FALSE
+    }
     inspect_seurat_object <- function(obj) {
       if (!inherits(obj, "Seurat")) {
         return(list(ok = FALSE, suitable = FALSE, message = "Uploaded RDS is not a Seurat object."))
@@ -904,7 +957,7 @@ mod_sc_import_server <- function(id) {
       status <- paste0(
         status,
         "<b>Downstream suitability:</b> ", ifelse(isTRUE(rv$seurat_suitable), "Suitable", "Check warnings"), "<br>",
-        "<b>Normalized:</b> ", ifelse(isTRUE(rv$normalized), "Yes", "No"), "<br>"
+        "<b>Normalized:</b> ", if (isTRUE(rv$normalized)) "Yes" else if(is.na(rv$normalized)) "Data layer present, method unverified" else "No", "<br>"
       )
       
       if (length(rv$messages) > 0) {
@@ -916,6 +969,28 @@ mod_sc_import_server <- function(id) {
     
     # -------------------- CellRanger import --------------------
     
+    observeEvent(input$text_counts, {
+      req(identical(input$type_import,"textcounts"))
+      rv$seu <- NULL
+      rv$imported <- rv$normalized <- rv$seurat_suitable <- FALSE
+      rv$project_meta <- rv$cells_meta <- rv$h5_sample_map <- NULL
+      rv$input_check <- rv$cellranger_version <- rv$seurat_version <- NULL
+      rv$messages <- character()
+      rv$hto <- rv$adt <- FALSE
+      tryCatch({
+        f <- input$text_counts
+        obj <- cotra_text_seurat(f$datapath,f$name)
+        obj <- set_species_and_qc(obj,species_override="auto")
+        rv$cellranger_version <- "Gene-by-cell count table"
+        rv$seurat_version <- "Created from raw text counts"
+        rv$input_check <- sprintf("Imported %d genes and %d cells.",nrow(obj),ncol(obj))
+        rv$seu <- obj
+        rv$seurat_suitable <- TRUE
+        rv$imported <- TRUE
+        if (detect_species(obj)=="other") add_message("Choose the species before normalization.")
+      },error=function(e) show_import_error("Count table import failed",conditionMessage(e)))
+    })
+
     observeEvent(input$crfiles, {
       req(input$crfiles)
       
@@ -1416,7 +1491,7 @@ mod_sc_import_server <- function(id) {
         rv$seurat_version <- check$version
         rv$seurat_suitable <- isTRUE(check$suitable)
         rv$imported <- TRUE
-        rv$normalized <- FALSE
+        rv$normalized <- saved_norm(obj)
         rv$hto <- "HTO" %in% Seurat::Assays(obj)
         rv$adt <- "ADT" %in% Seurat::Assays(obj)
         rv$messages <- character(0)
@@ -1483,7 +1558,7 @@ mod_sc_import_server <- function(id) {
         rv$seurat_version <- check$version
         rv$seurat_suitable <- isTRUE(check$suitable)
         rv$imported <- TRUE
-        rv$normalized <- FALSE
+        rv$normalized <- saved_norm(seu)
         rv$hto <- "HTO" %in% Seurat::Assays(seu)
         rv$adt <- "ADT" %in% Seurat::Assays(seu)
         rv$messages <- character(0)
@@ -1532,7 +1607,7 @@ mod_sc_import_server <- function(id) {
             tags$li(tags$b("Features:"), " total number of genes or measured features."),
             tags$li(tags$b("Assays:"), " available data layers such as RNA, ADT, or HTO."),
             tags$li(tags$b("Detected species:"), " inferred from mitochondrial and ribosomal gene naming."),
-            tags$li(tags$b("Input matrix format:"), " shows whether data were loaded from CellRanger matrix files, 10x HDF5, Seurat RDS, or CoTRA project."),
+            tags$li(tags$b("Input matrix format:"), " shows whether data were loaded from a gene-by-cell table, CellRanger matrix files, 10x HDF5, Seurat RDS, or CoTRA project."),
             tags$li(tags$b("Suitable for downstream:"), " shows whether RNA counts were detected for QC, normalization, and clustering.")
           ),
           tags$h5("How to interpret the QC plots"),
@@ -1687,6 +1762,7 @@ mod_sc_import_server <- function(id) {
         }
         
         seu@meta.data$Project <- input$proj_name
+        seu@misc$CoTRA_norm_method <- input$norm_method
         rv$seu <- seu
         rv$normalized <- TRUE
         

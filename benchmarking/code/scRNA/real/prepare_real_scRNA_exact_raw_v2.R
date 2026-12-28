@@ -201,19 +201,19 @@ args <- parse_cli(commandArgs(trailingOnly = TRUE))
 raw_dir <- arg_value(
   args,
   "raw-dir",
-  "/home/umair/Downloads/CoTRA/data/scRNA"
+  "data/scRNA"
 )
 
 processed_dir <- arg_value(
   args,
   "processed-dir",
-  "/home/umair/Downloads/CoTRA/data/scRNA/GSE234797_processed"
+  "data/scRNA/GSE234797_processed"
 )
 
 outdir <- arg_value(
   args,
   "outdir",
-  "/home/umair/Downloads/CoTRA/benchmark/real_scRNA_exact"
+  "benchmark/real_scRNA_exact"
 )
 
 seed <- as_int(arg_value(args, "seed", "1234"), "--seed")

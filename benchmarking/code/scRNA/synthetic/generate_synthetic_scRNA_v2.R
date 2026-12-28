@@ -58,7 +58,7 @@ args <- parse_cli(commandArgs(trailingOnly = TRUE))
 outdir <- arg_value(
   args,
   "outdir",
-  "/home/umair/Downloads/CoTRA/benchmark/synthetic_scRNA"
+  "benchmark/synthetic_scRNA"
 )
 
 n_genes <- as_int(arg_value(args, "genes", "20000"), "--genes")

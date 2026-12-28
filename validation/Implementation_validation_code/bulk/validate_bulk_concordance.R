@@ -13,7 +13,7 @@
 #   contrast = rd10 vs WT
 #
 # Outputs:
-#   Table_S7_Bulk_Implementation_Concordance.csv
+#   Table_S8_Bulk_Implementation_Concordance.csv
 #   run_level_concordance.csv
 #   direct_DESeq2_results.csv
 #   direct_edgeR_results.csv
@@ -161,7 +161,9 @@ run_direct_edger <- function(counts, group, comparison) {
 
   df <- as.data.frame(tab)
   df$gene <- rownames(df)
-  df$baseMean <- rowMeans(edgeR::cpm(y, normalized.lib.sizes = TRUE))
+  mean_cpm <- rowMeans(edgeR::cpm(y, normalized.lib.sizes = TRUE, log = FALSE))
+  stopifnot(!anyDuplicated(names(mean_cpm)), setequal(df$gene, names(mean_cpm)))
+  df$baseMean <- unname(mean_cpm[match(df$gene, names(mean_cpm))])
   df$lfc <- df$logFC
   df$pvalue <- df$PValue
   df$padj <- df$FDR
@@ -194,6 +196,9 @@ compare_one <- function(method, cotra, direct, padj_cutoff, lfc_cutoff,
     abs(direct$lfc) >= lfc_cutoff
   )
 
+  if (anyNA(cotra$gene) || anyNA(direct$gene) || anyDuplicated(cotra$gene) ||
+      anyDuplicated(direct$gene) || !setequal(cotra$gene,direct$gene))
+    stop("Missing, duplicated or unmatched gene IDs in ", method)
   merged <- merge(
     cotra,
     direct,
@@ -218,13 +223,15 @@ compare_one <- function(method, cotra, direct, padj_cutoff, lfc_cutoff,
     lfc_s <- matched$log2FoldChange_Scripted
   } else {
     cols <- c(
-      "logFC", "logCPM", "F", "PValue", "FDR",
+      "baseMean", "logFC", "logCPM", "F", "PValue", "FDR",
       "lfc", "pvalue", "padj"
     )
     lfc_c <- matched$logFC_CoTRA
     lfc_s <- matched$logFC_Scripted
   }
 
+  if (nrow(matched) != nrow(cotra)) stop("Missing fold changes after alignment")
+  outside <- 0L
   max_diff <- 0
   all_exact <- TRUE
 
@@ -232,6 +239,10 @@ compare_one <- function(method, cotra, direct, padj_cutoff, lfc_cutoff,
     a <- matched[[paste0(col, "_CoTRA")]]
     b <- matched[[paste0(col, "_Scripted")]]
 
+    if (is.null(a) || is.null(b)) stop("Missing comparison column ", col)
+    ok <- (is.na(a) & is.na(b)) | (is.finite(a) & is.finite(b) &
+      abs(a-b) <= 1e-8 * pmax(abs(a),abs(b),1e-100))
+    outside <- outside + sum(!ok)
     same <- isTRUE(all.equal(
       a, b,
       tolerance = 0,
@@ -248,6 +259,7 @@ compare_one <- function(method, cotra, direct, padj_cutoff, lfc_cutoff,
   sig_c <- as.logical(cotra$significant)
   sig_s <- as.logical(direct$significant)
 
+  if (anyNA(sig_c) || anyNA(sig_s)) stop("Missing significance flags")
   cotra_sig_genes <- cotra$gene[sig_c]
   direct_sig_genes <- direct$gene[sig_s]
 
@@ -280,6 +292,9 @@ compare_one <- function(method, cotra, direct, padj_cutoff, lfc_cutoff,
     log2FC_Pearson_r = safe_cor(lfc_c, lfc_s, "pearson"),
     log2FC_Spearman_rho = safe_cor(lfc_c, lfc_s, "spearman"),
     Maximum_absolute_numeric_difference_after_CoTRA_postprocessing = max_diff,
+    Numeric_outside_tolerance = outside,
+    Discordant_calls = length(setdiff(cotra_sig_genes,direct_sig_genes)) +
+      length(setdiff(direct_sig_genes,cotra_sig_genes)),
     Exact_after_documented_CoTRA_postprocessing = all_exact,
     DESeq2_raw_NA_pvalues_converted_to_1 = raw_na_p,
     DESeq2_raw_NA_padj_converted_to_1 = raw_na_padj,
@@ -395,18 +410,9 @@ summary_rows <- lapply(c("DESeq2", "edgeR"), function(method) {
   d <- run_level[run_level$Method == method, , drop = FALSE]
   first <- d[1L, , drop = FALSE]
 
-  interpretation <- if (method == "DESeq2") {
-    paste0(
-      first$DESeq2_raw_NA_pvalues_converted_to_1,
-      " raw DESeq2 NA p-values and ",
-      first$DESeq2_raw_NA_padj_converted_to_1,
-      " NA adjusted p-values were converted to 1 before filtering. ",
-      "After documented CoTRA post-processing, all compared values and ",
-      "significance calls matched."
-    )
-  } else {
-    "All compared edgeR statistics and significance calls matched."
-  }
+  interpretation <- if (all(d$Numeric_outside_tolerance == 0 & d$Discordant_calls == 0)) {
+    "All runs agreed within relative tolerance 1e-8 after post-processing. Significance calls matched."
+  } else "Discrepancies detected. Inspect run_level_concordance.csv."
 
   data.frame(
     Method = method,
@@ -423,7 +429,7 @@ summary_rows <- lapply(c("DESeq2", "edgeR"), function(method) {
     log2FC_Pearson_r = first$log2FC_Pearson_r,
     log2FC_Spearman_rho = first$log2FC_Spearman_rho,
     Maximum_absolute_numeric_difference_after_CoTRA_postprocessing =
-      first$Maximum_absolute_numeric_difference_after_CoTRA_postprocessing,
+      max(d$Maximum_absolute_numeric_difference_after_CoTRA_postprocessing),
     Interpretation = interpretation,
     stringsAsFactors = FALSE
   )
@@ -433,7 +439,7 @@ summary <- do.call(rbind, summary_rows)
 
 utils::write.csv(
   summary,
-  file.path(outdir, "Table_S7_Bulk_Implementation_Concordance.csv"),
+  file.path(outdir, "Table_S8_Bulk_Implementation_Concordance.csv"),
   row.names = FALSE
 )
 

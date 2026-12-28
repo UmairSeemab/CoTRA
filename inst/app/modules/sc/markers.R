@@ -495,6 +495,7 @@ mod_sc_markers_server <- function(id, seurat_r, sc_state = NULL) {
         markers <- tryCatch(
           Seurat::FindAllMarkers(
             seu,
+            random.seed = as.integer(input$random_seed %||% 1234),
             assay = assay,
             only.pos = isTRUE(input$only_pos),
             test.use = input$test_use %||% "wilcox",
@@ -520,6 +521,7 @@ mod_sc_markers_server <- function(id, seurat_r, sc_state = NULL) {
         
         seu@misc$CoTRA_markers <- list(
           all_markers = markers,
+          random_seed = as.integer(input$random_seed %||% 1234),
           marker_summary = summary_df,
           assay = assay,
           identity_col = input$identity_col,
@@ -564,6 +566,7 @@ mod_sc_markers_server <- function(id, seurat_r, sc_state = NULL) {
         markers <- tryCatch(
           Seurat::FindMarkers(
             seu,
+            random.seed = as.integer(input$random_seed %||% 1234),
             assay = assay,
             ident.1 = ident1,
             ident.2 = ident2,
@@ -588,6 +591,7 @@ mod_sc_markers_server <- function(id, seurat_r, sc_state = NULL) {
         if (!is.null(markers_seu())) {
           seu2 <- markers_seu()
           seu2@misc$CoTRA_markers$pairwise_markers <- markers
+          seu2@misc$CoTRA_markers$pairwise_seed <- as.integer(input$random_seed %||% 1234)
           markers_seu(seu2)
         }
         

@@ -1,7 +1,7 @@
 Package: CoTRA
 Type: Package
 Title: Comprehensive Toolbox for RNA Sequencing Data Analysis
-Version: 1.1.0
+Version: 1.2.0
 Authors@R: person("Umair", "Seemab", email = "u.seemab@gmail.com", role = c("aut", "cre"))
 Description: Provides a Shiny graphical interface for downstream bulk RNA-seq and
     single-cell RNA-seq analysis. CoTRA integrates data upload, quality control,
@@ -21,6 +21,8 @@ Imports:
     shiny,
     utils
 Suggests:
+    hdf5r, rlang, SingleR, ComplexHeatmap, BiocNeighbors,
+    harmony,
     shinyFiles,
     shinydashboard,
     bs4Dash,

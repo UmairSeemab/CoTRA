@@ -18,7 +18,7 @@ ENV DEBIAN_FRONTEND=noninteractive \
 # System libraries required by CoTRA's CRAN/Bioconductor dependency stack.
 RUN apt-get update && apt-get install -y --no-install-recommends \
     git \
-    curl \
+    time wget curl \
     ca-certificates \
     build-essential \
     cmake \
@@ -65,7 +65,7 @@ COPY . /opt/CoTRA
 RUN R -q -e 'options(timeout=2000, repos=c(CRAN=Sys.getenv("CRAN", unset="https://cloud.r-project.org"))); install.packages(c("remotes", "BiocManager", "hdf5r"))' \
     && Rscript /opt/CoTRA/docker/install-dependencies.R \
     && R -q -e 'remotes::install_local("/opt/CoTRA", dependencies=FALSE, upgrade="never")' \
-    && R -q -e 'd <- CoTRA::check_cotra_dependencies(quiet=TRUE); if (!isTRUE(d$ok)) stop(paste("Missing CoTRA dependencies:", paste(d$missing, collapse=", "))); if (!requireNamespace("hdf5r", quietly=TRUE)) stop("hdf5r is required for 10x HDF5 input")'
+    && R -q -e 'stopifnot(requireNamespace("harmony", quietly=TRUE)); d <- CoTRA::check_cotra_dependencies(quiet=TRUE); if (!isTRUE(d$ok)) stop(paste("Missing CoTRA dependencies:", paste(d$missing, collapse=", "))); if (!requireNamespace("hdf5r", quietly=TRUE)) stop("hdf5r is required for 10x HDF5 input")'
 
 RUN mkdir -p /data /results /opt/cotra-runtime \
     && chmod -R 0777 /data /results /opt/cotra-runtime

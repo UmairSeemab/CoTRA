@@ -1,0 +1,2 @@
+"without_median_s","with_median_s","ratio_without_over_with","same_cluster_condition_tables","stable_without","stable_with","without_rows","with_rows","common_pairs","only_without","only_with","significant_without","significant_with","same_significant_pairs","max_abs_log2FC_diff","max_abs_padj_diff"
+59.911,4.653,12.8757790672684,TRUE,TRUE,TRUE,24161,24161,24161,0,0,14112,14112,TRUE,0,8.99280649946377e-15

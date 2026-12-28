@@ -1,13 +1,15 @@
 #!/usr/bin/env bash
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+ROOT="$(cd "$SCRIPT_DIR/../../../.." && pwd)"
+BENCH_DIR="${COTRA_WORK:-$ROOT/benchmark}"
 set -euo pipefail
 
-BENCH_DIR="/home/umair/Downloads/CoTRA/benchmark"
-INPUT="/home/umair/Downloads/CoTRA/data/bulkRNA/raw_gene_counts.tsv"
+INPUT="$ROOT/data/bulkRNA/raw_gene_counts.tsv"
 OUTDIR="${BENCH_DIR}/benchmark_results/bulk_real"
 WARMUP="${BENCH_DIR}/benchmark_results/warmup_bulk_real"
 LOGDIR="${BENCH_DIR}/benchmark_results/logs"
 
-cd "$BENCH_DIR"
+cd "$SCRIPT_DIR"
 
 mkdir -p "$OUTDIR" "$WARMUP" "$LOGDIR"
 
@@ -23,7 +25,7 @@ if [[ ! -f "$INPUT" ]]; then
 fi
 
 if [[ ! -f benchmark_bulk_real.R ]]; then
-  echo "ERROR: benchmark_bulk_real.R not found in $BENCH_DIR" >&2
+  echo "ERROR: benchmark_bulk_real.R not found in $SCRIPT_DIR" >&2
   exit 1
 fi
 

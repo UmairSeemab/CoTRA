@@ -313,6 +313,7 @@ mod_sc_variable_pca_server <- function(id, rval) {
       
       rval$seurat <- RunPCA(
         rval$seurat,
+        seed.use = 1234L,
         features = gene_list,
         npcs = input$nb_pca,
         reduction.name = input$pca_name,

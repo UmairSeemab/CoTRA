@@ -2,6 +2,18 @@
 
 CoTRA (Comprehensive Toolbox for RNA Sequencing Data Analysis) is an R/Shiny application for bulk RNA-seq and single-cell RNA-seq analysis.
 
+## Video tutorials
+
+<a href="https://www.youtube.com/@CoTRA-tutorial" target="_blank" rel="noopener noreferrer">Watch CoTRA tutorials on YouTube</a> to learn how to install CoTRA, navigate the interface, and analyze bulk and single-cell RNA-seq data.
+
+To open the channel in a new tab from GitHub, use Ctrl+click on Windows or Linux, or Command+click on macOS.
+
+## Version 1.2.0 candidate
+
+See the [container tests and version comparison](validation/v1.2.0-candidate/README.md). The validation used local images. The registry tag `latest` and GitHub default branch can change. Check the installed version with `packageVersion("CoTRA")`. For reproducibility record the source commit, image digest when available, package versions, settings and seed. The current single-cell defaults use 1234. Record any overrides.
+
+To build this checkout locally, run `docker build -t cotra-local:1.2.0-check .` from the directory containing Dockerfile. Substitute that local tag for the registry image in the run commands below. A fresh build can resolve different dependency versions.
+
 CoTRA can be installed in two ways:
 
 1. **Container installation (recommended)** using Docker on Windows, macOS, and Ubuntu/Linux, or Apptainer on HPC systems.
@@ -461,3 +473,17 @@ If no output folder is selected, CoTRA uses:
 ```
 
 For Docker and Apptainer installations, use the mounted `/results` location so generated files remain available after the container stops.
+
+## Single-cell count tables and optional Harmony correction
+
+Upload raw gene-by-cell counts as CSV or tab-delimited TSV/TXT. Use one gene ID column and unique cell headers. Prepared Smart-seq2 and Drop-seq count tables follow this route. The text importer accepts up to 100 MiB and 20 million matrix entries, including zeros. Supply cell metadata with matching cell IDs in the first column.
+
+Combining 10x HDF5 samples retains sample labels. Combining counts alone does not adjust for batch. PCA is the default. The tested 1.2.0 Docker image includes Harmony 2.0.5 and Presto 1.1.0. For native installations missing Harmony, install it in the R environment running CoTRA, then restart the app.
+
+~~~r
+install.packages('harmony', repos = 'https://cloud.r-project.org')
+~~~
+
+After PCA, open t-SNE + UMAP and select Harmony. Choose a categorical technical batch field with at least two observed levels and no missing labels. Avoid correction when batch and the biological comparison are confounded. Start at PC 1. Run the desired embeddings, then rerun clustering with the same dimensions. Check the completed input reduction and batch field before exporting. After changing reductions, rerun downstream analyses and review cluster labels.
+
+Harmony changes the coordinates used by UMAP, t-SNE and the neighbour graph. RNA counts and normalized expression remain available. To return to PCA, select PCA (no correction), rerun embeddings and rerun clustering. The GUI does not implement Seurat CCA or RPCA integration.

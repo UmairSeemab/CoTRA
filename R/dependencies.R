@@ -6,7 +6,7 @@ cotra_cran_packages <- function() {
     "stringr", "shinycssloaders", "svglite", "htmlwidgets",
     "msigdbr", "rmarkdown", "gridExtra", "cowplot", "sctransform",
     "corrplot", "igraph", "mgcv", "pagedown", "webshot2", "pheatmap",
-    "RColorBrewer", "readr", "tidyr", "openxlsx", "remotes"
+    "RColorBrewer", "readr", "tidyr", "openxlsx", "remotes", "rlang", "hdf5r"
   )
 }
 

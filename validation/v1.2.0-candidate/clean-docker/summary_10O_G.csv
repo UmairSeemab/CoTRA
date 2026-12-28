@@ -1,0 +1,22 @@
+"metric","value"
+"Input genes",32285
+"Input cells",15106
+"WT cells",7217
+"rd10 cells",7889
+"CoTRA clusters",16
+"Direct Seurat clusters",16
+"Adjusted Rand Index",1
+"Normalized Mutual Information",1
+"CoTRA HVGs",2000
+"Direct Seurat HVGs",2000
+"HVG intersection",2000
+"HVG Jaccard",1
+"Median absolute PCA correlation PC1-PC7",1
+"Minimum absolute PCA correlation PC1-PC7",1
+"CoTRA marker rows",38184
+"Direct Seurat marker rows",38184
+"All marker gene-cluster pair Jaccard",1
+"Significant marker gene-cluster pair Jaccard",1
+"Overlapping marker pairs for log2FC comparison",38184
+"Marker avg_log2FC Pearson r",1
+"Marker avg_log2FC Spearman rho",1

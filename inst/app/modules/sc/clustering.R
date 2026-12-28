@@ -37,7 +37,7 @@ mod_sc_clustering_ui <- function(id) {
       collapsed = TRUE,
       icon = icon("circle-info"),
       tags$h4("Purpose"),
-      tags$p("This module groups cells with similar expression profiles using PCA space. Clusters can then be inspected with UMAP/t-SNE, marker genes, and metadata composition."),
+      tags$p("This module groups cells with similar expression profiles using the selected PCA or Harmony space. Clusters can then be inspected with UMAP/t-SNE, marker genes, and metadata composition."),
       tags$h4("Recommended workflow"),
       tags$ol(
         tags$li("Run QC, gene selection, PCA, and UMAP/t-SNE first."),
@@ -49,7 +49,7 @@ mod_sc_clustering_ui <- function(id) {
       ),
       tags$h4("Main controls"),
       tags$ul(
-        tags$li(tags$b("PC dimensions:"), " controls which PCA components are used to build the neighbor graph."),
+        tags$li(tags$b("PC dimensions:"), " controls which dimensions are used to build the neighbor graph."),
         tags$li(tags$b("Resolution:"), " higher values usually create more clusters. Lower values create fewer clusters."),
         tags$li(tags$b("Algorithm:"), " controls the graph clustering method used by Seurat."),
         tags$li(tags$b("Cluster renaming:"), " lets you assign biological labels or clearer names."),
@@ -292,14 +292,23 @@ mod_sc_clustering_server <- function(id, seurat_r, sc_state = NULL) {
       rec
     }
     
+    last_pc_context <- reactiveVal(NULL)
     observe({
       seu <- get_seu()
-      if (is.null(seu) || !has_pca(seu)) return(NULL)
-      rec <- get_recommended_pcs(seu)
-      isolate({
-        updateNumericInput(session, "dims_start", value = 1, max = max(1, pca_npcs(seu)))
-        updateNumericInput(session, "dims_end", value = rec, max = max(2, pca_npcs(seu)))
-      })
+      if(is.null(seu) || !has_pca(seu)) {
+        last_pc_context(NULL)
+        return(NULL)
+      }
+      n <- pca_npcs(seu)
+      d <- c(1L,get_recommended_pcs(seu))
+      e <- seu@misc$CoTRA_tsne_umap
+      if (identical(e$input_reduction,"harmony") && length(e$dims)>1L &&
+          max(e$dims)<=n) d <- range(e$dims)
+      key <- list(seu@misc$CoTRA_pca$created_at,n,d,colnames(seu))
+      if(identical(isolate(last_pc_context()),key)) return(NULL)
+      last_pc_context(key)
+      updateNumericInput(session,"dims_start",value=d[1],max=max(1,n))
+      updateNumericInput(session,"dims_end",value=d[2],max=max(2,n))
     })
     
     observeEvent(input$use_recommended_pcs, {
@@ -415,6 +424,9 @@ mod_sc_clustering_server <- function(id, seurat_r, sc_state = NULL) {
         tags$b("Clustering status: "), "completed", tags$br(),
         tags$b("Clusters: "), n_clusters, tags$br(),
         tags$b("Resolution: "), if (!is.null(info)) info$resolution else "NA", tags$br(),
+        tags$b("Input reduction: "), info$input_reduction %||% "pca", tags$br(),
+        tags$b("Batch field: "), info$batch_field %||% "None", tags$br(),
+        tags$b("Seed used: "), info$random_seed %||% "Unknown", tags$br(),
         tags$b("PCs used: "), if (!is.null(info)) paste(info$dims, collapse = ", ") else "NA"
       )
     })
@@ -440,6 +452,13 @@ mod_sc_clustering_server <- function(id, seurat_r, sc_state = NULL) {
       }
       
       dims <- dim_check$dims
+      emb_info <- seu@misc$CoTRA_tsne_umap
+      red <- emb_info$input_reduction %||% "pca"
+      if (!red %in% c("pca","harmony") || !red %in% names(seu@reductions) ||
+          (red=="harmony" && !identical(dims,emb_info$dims))) {
+        showModal(modalDialog(title="Check embedding", "Run embeddings first and use the same dimensions for Harmony.",easyClose=TRUE))
+        return(NULL)
+      }
       resolution <- as.numeric(input$resolution %||% 0.5)
       k_param <- as.integer(input$k_param %||% 20)
       k_param <- max(2, min(k_param, ncol(seu) - 1))
@@ -452,7 +471,7 @@ mod_sc_clustering_server <- function(id, seurat_r, sc_state = NULL) {
         seu <- tryCatch(
           Seurat::FindNeighbors(
             seu,
-            reduction = "pca",
+            reduction = red,
             dims = dims,
             k.param = k_param,
             verbose = FALSE
@@ -489,6 +508,7 @@ mod_sc_clustering_server <- function(id, seurat_r, sc_state = NULL) {
         Seurat::Idents(seu) <- seu@meta.data$CoTRA_cluster_label
         
         seu@misc$CoTRA_clustering <- list(
+          input_reduction=red, batch_field=emb_info$batch_field,
           dims = dims,
           resolution = resolution,
           algorithm = algorithm,

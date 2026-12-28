@@ -389,6 +389,20 @@ mod_sc_gene_selection_server <- function(id, seurat_r, sc_state = NULL) {
     
     build_hvg_plot <- function(seu, assay, hvg) {
       p <- Seurat::VariableFeaturePlot(seu, assay = assay)
+      # Limit filtering to display data. Selection and assay matrices stay intact.
+      xm <- p$mapping$x
+      if(is.null(xm)) xm <- p$layers[[1]]$mapping$x
+      xv <- tryCatch(rlang::eval_tidy(xm, data = p$data), error = function(e) NULL)
+      if(!is.numeric(xv) || length(xv)!=nrow(p$data)){
+        key <- grep("mean|avg",names(p$data),ignore.case=TRUE,value=TRUE)
+        if(length(key)) xv <- p$data[[key[1]]]
+      }
+      if(is.numeric(xv) && length(xv)==nrow(p$data)){
+        keep <- is.finite(xv)
+        sx <- p$scales$get_scales("x")
+        if(!is.null(sx) && grepl("log",paste(sx$trans$name,collapse=""))) keep <- keep & xv>0
+        p$data <- p$data[keep,,drop=FALSE]
+      }
       
       # Add the feature name explicitly so Plotly hover always reports the gene.
       if (!is.null(p$data) && nrow(p$data) > 0) {
@@ -418,15 +432,9 @@ mod_sc_gene_selection_server <- function(id, seurat_r, sc_state = NULL) {
         "plain"
       }
       
-      p <- Seurat::LabelPoints(
-        plot = p,
-        points = lab,
-        repel = TRUE,
-        fontface = gene_fontface,
-        family = "sans"
-      )
-      
-      p + safe_theme()
+      p$data$display_gene <- ifelse(p$data$gene %in% lab,p$data$gene,"")
+      p + ggplot2::geom_text(ggplot2::aes(label=display_gene),vjust=-0.65,
+        fontface=gene_fontface, family="sans",size=3,show.legend=FALSE) + safe_theme()
     }
     
     assay_choices <- reactive({

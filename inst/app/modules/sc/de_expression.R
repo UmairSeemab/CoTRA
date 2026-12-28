@@ -536,6 +536,7 @@ mod_sc_de_server <- function(id, seurat_r, sc_state = NULL) {
 
       result <- Seurat::FindMarkers(
         object = obj_sub,
+        random.seed = 1234L,
         ident.1 = input$group1,
         ident.2 = input$group2,
         assay = "RNA",

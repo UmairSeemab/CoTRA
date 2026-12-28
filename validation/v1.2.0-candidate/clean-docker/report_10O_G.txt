@@ -1,0 +1,40 @@
+R version 4.5.2 (2025-10-31)
+                                         metric value
+                                    Input genes 32285
+                                    Input cells 15106
+                                       WT cells  7217
+                                     rd10 cells  7889
+                                 CoTRA clusters    16
+                         Direct Seurat clusters    16
+                            Adjusted Rand Index     1
+                  Normalized Mutual Information     1
+                                     CoTRA HVGs  2000
+                             Direct Seurat HVGs  2000
+                               HVG intersection  2000
+                                    HVG Jaccard     1
+        Median absolute PCA correlation PC1-PC7     1
+       Minimum absolute PCA correlation PC1-PC7     1
+                              CoTRA marker rows 38184
+                      Direct Seurat marker rows 38184
+           All marker gene-cluster pair Jaccard     1
+   Significant marker gene-cluster pair Jaccard     1
+ Overlapping marker pairs for log2FC comparison 38184
+                    Marker avg_log2FC Pearson r     1
+                 Marker avg_log2FC Spearman rho     1
+Max absolute differences for matched labels (NA if unmatched)
+normalization    avg_log2FC         pct.1         pct.2         p_val 
+ 0.000000e+00  4.973799e-14  0.000000e+00  0.000000e+00  5.204170e-18 
+    p_val_adj 
+ 4.996004e-16 
+         unique_pairs counts_and_cell_order         normalization 
+                 TRUE                  TRUE                  TRUE 
+                  hvg                   pca        same_partition 
+                 TRUE                  TRUE                  TRUE 
+         marker_pairs     significant_pairs            avg_log2FC 
+                 TRUE                  TRUE                  TRUE 
+                pct.1                 pct.2                 p_val 
+                 TRUE                  TRUE                  TRUE 
+            p_val_adj 
+                 TRUE 
+PASS 10O_G current standalone comparison
+Results: /out

@@ -220,6 +220,7 @@ mod_sc_subset_server <- function(id, seurat_in) {
       
       sub_obj <- RunPCA(
         sub_obj,
+        seed.use = 1234L,
         features = all_feats,
         npcs = input$ndims,
         verbose = FALSE
@@ -233,12 +234,14 @@ mod_sc_subset_server <- function(id, seurat_in) {
       
       sub_obj <- FindClusters(
         sub_obj,
+        random.seed = 1234L,
         resolution = input$resolution,
         verbose = FALSE
       )
       
       sub_obj <- RunUMAP(
         sub_obj,
+        seed.use = 1234L,
         dims = seq_len(input$ndims),
         reduction = "pca",
         reduction.name = "umap",
