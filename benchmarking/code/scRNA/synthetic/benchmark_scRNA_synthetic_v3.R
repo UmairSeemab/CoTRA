@@ -192,7 +192,7 @@ tryCatch({
   if (npcs < 30L) stop("Fewer than 30 PCs can be calculated.")
 
   seu <- measure_step("pca", {
-    Seurat::RunPCA(seu, assay = "RNA", features = features, npcs = npcs, verbose = FALSE)
+    Seurat::RunPCA(seu, seed.use = seed, assay = "RNA", features = features, npcs = npcs, verbose = FALSE)
   }, logenv)
 
   dims <- seq_len(min(30L, npcs))
@@ -263,6 +263,7 @@ if (identical(status, "success")) {
     markers <- measure_step("find_all_markers_truth_labels", {
       Seurat::FindAllMarkers(
         seu,
+        random.seed = seed,
         assay = "RNA",
         only.pos = TRUE,
         test.use = "wilcox",

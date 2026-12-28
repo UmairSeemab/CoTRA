@@ -178,6 +178,7 @@ mod_sc_demux_server <- function(id, seurat) {
         
         rv$seurat <- Seurat::RunUMAP(
           rv$seurat,
+          seed.use = 1234L,
           reduction     = NULL,
           assay         = "HTO",
           features      = rownames(rv$seurat[["HTO"]]),

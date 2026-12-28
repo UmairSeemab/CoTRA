@@ -230,6 +230,7 @@ direct <- Seurat::ScaleData(
 
 direct <- Seurat::RunPCA(
   direct,
+  seed.use = 1234L,
   features = Seurat::VariableFeatures(direct),
   npcs = 50,
   verbose = FALSE
@@ -265,6 +266,7 @@ utils::write.csv(
 cat("Running direct Seurat marker analysis...\n")
 direct_markers <- Seurat::FindAllMarkers(
   direct,
+  random.seed = 1234L,
   test.use = "wilcox",
   only.pos = TRUE,
   min.pct = 0.10,

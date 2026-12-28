@@ -1,0 +1,17 @@
+"method","field","mismatches","max_error"
+"DESeq2","baseMean",0,5.23868948221207e-10
+"DESeq2","log2FoldChange",0,5.32907051820075e-15
+"DESeq2","lfcSE",0,4.88498130835069e-15
+"DESeq2","stat",0,4.9737991503207e-14
+"DESeq2","pvalue",0,5.55111512312578e-16
+"DESeq2","padj",0,5.55111512312578e-16
+"DESeq2","lfc",0,5.32907051820075e-15
+"edgeR","logFC",0,5.10702591327572e-15
+"edgeR","logCPM",0,4.9737991503207e-14
+"edgeR","F",0,5.11590769747272e-13
+"edgeR","PValue",0,5.55111512312578e-16
+"edgeR","FDR",0,4.9960036108132e-16
+"edgeR","baseMean",0,1.81898940354586e-11
+"edgeR","lfc",0,5.10702591327572e-15
+"edgeR","pvalue",0,5.55111512312578e-16
+"edgeR","padj",0,4.9960036108132e-16

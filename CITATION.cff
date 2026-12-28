@@ -6,10 +6,8 @@ authors:
   - family-names: "Seemab"
     given-names: "Umair"
     email: "u.seemab@gmail.com"
-version: "1.1.0"
-date-released: 2026-09-21
+version: "1.2.0"
 repository-code: "https://github.com/UmairSeemab/CoTRA"
-repository-artifact: "https://github.com/UmairSeemab/CoTRA/releases/tag/v1.1.0"
 url: "https://github.com/UmairSeemab/CoTRA"
 license: "GPL-3.0-only"
 abstract: >-
@@ -17,7 +15,7 @@ abstract: >-
   single-cell RNA-seq analysis. It provides workflows for data import,
   quality control, differential expression, functional enrichment,
   dimensionality reduction, clustering, cell-type annotation, trajectory
-  inference, pathway activity analysis, differential abundance,
+  inference, pathway activity analysis,
   cell-cell communication, and report generation. CoTRA supports native
   installation and containerized deployment using Docker to facilitate
   reproducible execution across computing environments.

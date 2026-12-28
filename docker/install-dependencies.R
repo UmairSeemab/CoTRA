@@ -44,9 +44,20 @@ runtime_dependencies <- cotra_runtime_dependency_types()
 cran <- unique(
   c(
     cotra_cran_packages(),
-    "hdf5r"
+    "hdf5r", "harmony", "presto"
   )
 )
+
+# Docker versions evaluated in the 10N-C comparison.
+presto_sha <- "b5df6ee6097eb62522f2e557aa93ac21bab2d05f"
+remotes::install_version("harmony", version = "2.0.5",
+                         repos = c(CRAN = "https://cloud.r-project.org"),
+                         dependencies = NA, upgrade = "never", build_vignettes = FALSE)
+remotes::install_github("immunogenomics/presto", ref = presto_sha,
+                        dependencies = NA, upgrade = "never", build_vignettes = FALSE)
+stopifnot(as.character(packageVersion("harmony")) == "2.0.5",
+          as.character(packageVersion("presto")) == "1.1.0",
+          identical(packageDescription("presto")$RemoteSha, presto_sha))
 
 missing_cran <- cran[
   !vapply(

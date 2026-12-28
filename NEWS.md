@@ -1,3 +1,10 @@
+# CoTRA 1.2.0 (release candidate)
+
+- Verified fresh bulk and single-cell GUI exports against standalone R workflows in a clean local Docker image. See validation/v1.2.0-candidate/clean-docker.
+- Added explicit single-cell seeds for PCA, clustering and marker comparisons. The default is 1234. User-selected seeds apply where available.
+- Added Harmony and Presto installation checks to the Docker dependency installer.
+- Added separate container benchmark and validation records under validation/v1.2.0-candidate. Retained the original validation tables for comparison.
+
 # CoTRA 1.1.0
 
 ## Containerized deployment

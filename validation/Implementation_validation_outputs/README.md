@@ -1,5 +1,7 @@
 # CoTRA implementation-validation outputs
 
+Historical results from the original analysis. See [1.2.0 candidate results](../v1.2.0-candidate/README.md) for the revised comparisons.
+
 This directory contains machine-readable output files underlying the
 reproducibility and implementation-concordance analyses reported for CoTRA.
 

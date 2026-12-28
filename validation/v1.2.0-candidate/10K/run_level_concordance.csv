@@ -1,0 +1,11 @@
+"Method","Scripted_replicate","CoTRA_genes_tested","Scripted_genes_tested","Matched_genes","CoTRA_significant_genes","Scripted_significant_genes","Significant_set_intersection","Significant_set_Jaccard","Direction_concordance","log2FC_Pearson_r","log2FC_Spearman_rho","Maximum_absolute_numeric_difference_after_CoTRA_postprocessing","Numeric_outside_tolerance","Discordant_calls","Exact_after_documented_CoTRA_postprocessing","DESeq2_raw_NA_pvalues_converted_to_1","DESeq2_raw_NA_padj_converted_to_1"
+"DESeq2",1,19982,19982,19982,2518,2518,2518,1,1,1,1,5.23868948221207e-10,0,0,FALSE,127,127
+"edgeR",1,18922,18922,18922,2326,2326,2326,1,1,1,1,1.81898940354586e-11,0,0,FALSE,0,0
+"DESeq2",2,19982,19982,19982,2518,2518,2518,1,1,1,1,5.23868948221207e-10,0,0,FALSE,127,127
+"edgeR",2,18922,18922,18922,2326,2326,2326,1,1,1,1,1.81898940354586e-11,0,0,FALSE,0,0
+"DESeq2",3,19982,19982,19982,2518,2518,2518,1,1,1,1,5.23868948221207e-10,0,0,FALSE,127,127
+"edgeR",3,18922,18922,18922,2326,2326,2326,1,1,1,1,1.81898940354586e-11,0,0,FALSE,0,0
+"DESeq2",4,19982,19982,19982,2518,2518,2518,1,1,1,1,5.23868948221207e-10,0,0,FALSE,127,127
+"edgeR",4,18922,18922,18922,2326,2326,2326,1,1,1,1,1.81898940354586e-11,0,0,FALSE,0,0
+"DESeq2",5,19982,19982,19982,2518,2518,2518,1,1,1,1,5.23868948221207e-10,0,0,FALSE,127,127
+"edgeR",5,18922,18922,18922,2326,2326,2326,1,1,1,1,1.81898940354586e-11,0,0,FALSE,0,0

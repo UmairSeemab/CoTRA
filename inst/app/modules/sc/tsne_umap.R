@@ -37,7 +37,7 @@ mod_sc_tsne_umap_ui <- function(id) {
       collapsed = TRUE,
       icon = icon("circle-info"),
       tags$h4("Purpose"),
-      tags$p("This module converts PCA structure into two-dimensional maps for visualizing cells. UMAP and t-SNE help inspect cell populations, sample effects, gradients, and potential outliers."),
+      tags$p("This module converts PCA or Harmony coordinates into two-dimensional maps for visualizing cells. UMAP and t-SNE help inspect cell populations, sample effects, gradients, and potential outliers."),
       tags$h4("Recommended workflow"),
       tags$ol(
         tags$li("Run QC, gene selection, and PCA first."),
@@ -59,6 +59,10 @@ mod_sc_tsne_umap_ui <- function(id) {
     fluidRow(
       bs4Dash::bs4Card(
         title = "Embedding settings",
+        shiny::selectInput(ns("input_reduction"), "Input reduction",
+          choices=c("PCA (no correction)"="pca","Harmony"="harmony"),selected="pca"),
+        shiny::uiOutput(ns("batch_ui")),
+        shiny::helpText("Harmony adjusts the embedding only. Choose a technical batch field. Avoid fields confounded with your biological comparison."),
         width = 12,
         solidHeader = TRUE,
         status = "primary",
@@ -168,7 +172,7 @@ mod_sc_tsne_umap_ui <- function(id) {
               collapsible = TRUE,
               collapsed = TRUE,
               icon = icon("circle-info"),
-              tags$p("UMAP shows cells arranged by similarity in PCA space. Neighboring cells usually have similar expression profiles."),
+              tags$p("UMAP shows cells arranged by similarity in the selected PCA or Harmony space. Neighboring cells usually have similar expression profiles."),
               tags$ul(
                 tags$li("Separated islands may represent cell types, cell states, batch effects, or technical artifacts."),
                 tags$li("Gradients may represent continuous transitions such as differentiation, activation, or stress."),
@@ -261,15 +265,20 @@ mod_sc_tsne_umap_server <- function(id, seurat_r, sc_state = NULL) {
       rec
     }
     
+    last_pc_context <- reactiveVal(NULL)
     observe({
       seu <- get_seu()
-      if (is.null(seu)) return(NULL)
-      if (!has_pca(seu)) return(NULL)
-      rec <- get_recommended_pcs(seu)
-      isolate({
-        updateNumericInput(session, "dims_end", value = rec, max = max(2, pca_npcs(seu)))
-        updateNumericInput(session, "dims_start", value = 1, max = max(1, pca_npcs(seu)))
-      })
+      if(is.null(seu) || !has_pca(seu)) {
+        last_pc_context(NULL)
+        return(NULL)
+      }
+      n <- pca_npcs(seu)
+      d <- c(1L,get_recommended_pcs(seu))
+      key <- list(seu@misc$CoTRA_pca$created_at,n,d,colnames(seu))
+      if(identical(isolate(last_pc_context()),key)) return(NULL)
+      last_pc_context(key)
+      updateNumericInput(session,"dims_start",value=d[1],max=max(1,n))
+      updateNumericInput(session,"dims_end",value=d[2],max=max(2,n))
     })
     
     observeEvent(input$use_recommended_pcs, {
@@ -398,6 +407,9 @@ mod_sc_tsne_umap_server <- function(id, seurat_r, sc_state = NULL) {
         tags$b("Embedding status: "), "completed", tags$br(),
         tags$b("UMAP available: "), ifelse(has_umap, "Yes", "No"), tags$br(),
         tags$b("t-SNE available: "), ifelse(has_tsne, "Yes", "No"), tags$br(),
+        tags$b("Input reduction: "), info$input_reduction %||% "pca", tags$br(),
+        tags$b("Batch field: "), info$batch_field %||% "None", tags$br(),
+        tags$b("Seed used: "), info$random_seed %||% "Unknown", tags$br(),
         tags$b("PCs used: "), if (!is.null(info)) paste(info$dims, collapse = ", ") else "NA"
       )
     })
@@ -412,6 +424,17 @@ mod_sc_tsne_umap_server <- function(id, seurat_r, sc_state = NULL) {
       tags$span(style = "color:#2E7D32;", paste("Last saved:", last_session_path()))
     })
     
+    output$batch_ui <- shiny::renderUI({
+      if (!identical(input$input_reduction,"harmony")) return(NULL)
+      x <- get_seu()
+      req(x)
+      fields <- names(x[[]])[vapply(x[[]],function(v)
+        (is.factor(v) || is.character(v) || is.numeric(v)) && !anyNA(v) &&
+        all(nzchar(trimws(as.character(v)))) && length(unique(v))>1 &&
+        length(unique(v))<ncol(x), logical(1))]
+      shiny::selectInput(session$ns("batch_field"),"Batch field",
+        choices=c("Choose a field"="",fields),selected=isolate(input$batch_field) %||% "")
+    })
     observeEvent(input$run_embeddings, {
       seu <- get_seu()
       req(seu)
@@ -429,6 +452,32 @@ mod_sc_tsne_umap_server <- function(id, seurat_r, sc_state = NULL) {
       }
       
       dims <- dim_check$dims
+      red <- input$input_reduction %||% "pca"
+      field <- NULL
+      if (identical(red,"harmony")) {
+        field <- input$batch_field
+        seu <- tryCatch({
+          if(!requireNamespace("harmony",quietly=TRUE)) stop("Install the optional package with install.packages('harmony') and restart CoTRA.")
+          if(is.null(field) || !nzchar(field) || !field %in% names(seu[[]])) stop("Choose a batch field.")
+          v <- seu[[]][[field]]
+          if(anyNA(v) || any(!nzchar(trimws(as.character(v)))) || length(unique(v))<2 ||
+             length(unique(v))>=ncol(seu)) stop("Check batch labels and replicates.")
+          if(min(dims)!=1 || length(dims)<2) stop("Use PCs starting at 1 and at least two dimensions.")
+          set.seed(as.integer(input$random_seed %||% 1234))
+          y <- harmony::RunHarmony(seu, group.by.vars=field, reduction.use="pca",
+            dims.use=dims, reduction.save="harmony",project.dim=FALSE,verbose=TRUE)
+          z <- SeuratObject::Embeddings(y,"harmony")
+          stopifnot(identical(rownames(z),colnames(seu)),ncol(z)==length(dims),all(is.finite(z)))
+          y
+        },error=function(e){
+          showModal(modalDialog(title="Harmony failed",conditionMessage(e),easyClose=TRUE))
+          NULL
+        })
+        if(is.null(seu)) return(NULL)
+      }
+      for (unused in setdiff(c("umap","tsne"), methods))
+        if (unused %in% names(seu@reductions)) seu[[unused]] <- NULL
+      seu@misc$CoTRA_clustering <- NULL
       n_cells <- ncol(seu)
       
       withProgress(message = "Running t-SNE/UMAP", value = 0.1, {
@@ -445,7 +494,7 @@ mod_sc_tsne_umap_server <- function(id, seurat_r, sc_state = NULL) {
           seu <- tryCatch(
             Seurat::RunUMAP(
               seu,
-              reduction = "pca",
+              reduction = red,
               dims = dims,
               n.neighbors = nn,
               min.dist = mdist,
@@ -473,7 +522,7 @@ mod_sc_tsne_umap_server <- function(id, seurat_r, sc_state = NULL) {
           seu <- tryCatch(
             Seurat::RunTSNE(
               seu,
-              reduction = "pca",
+              reduction = red,
               dims = dims,
               perplexity = perplexity,
               max_iter = as.integer(input$tsne_max_iter %||% 1000),
@@ -496,11 +545,14 @@ mod_sc_tsne_umap_server <- function(id, seurat_r, sc_state = NULL) {
           available = c("umap" %in% names(seu@reductions), "tsne" %in% names(seu@reductions)),
           cells = ncol(seu),
           pcs_used = paste(dims, collapse = ","),
+          input_reduction=red, batch_field=field %||% "None",
           random_seed = as.integer(input$random_seed %||% 1234),
           stringsAsFactors = FALSE
         )
         
         seu@misc$CoTRA_tsne_umap <- list(
+          input_reduction=red, batch_field=field,
+          harmony_version=if(red=="harmony") as.character(packageVersion("harmony")) else NULL,
           methods = methods,
           dims = dims,
           umap = list(

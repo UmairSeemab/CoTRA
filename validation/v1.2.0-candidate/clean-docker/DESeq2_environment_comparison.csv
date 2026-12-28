@@ -1,0 +1,9 @@
+"comparison","values_outside","distinct_genes","discordant_calls","max_error_outside"
+"GUI_vs_old",0,0,0,0
+"GUI_vs_clean",50,15,0,2.11933980480694e-05
+"old_vs_clean",50,15,0,2.11933980480694e-05
+"old_vs_clean_one_thread",32,8,0,2.58082495268042e-05
+"old_default_vs_one",1874,939,0,2.58075508625666e-05
+"clean_default_vs_one",1870,942,0,1.95044496527075e-05
+"clean_module_vs_direct",0,0,0,0
+"clean_module_vs_direct_one",0,0,0,0

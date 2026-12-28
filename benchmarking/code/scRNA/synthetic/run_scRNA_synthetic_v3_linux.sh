@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+ROOT="$(cd "$SCRIPT_DIR/../../../.." && pwd)"
+BENCH_DIR="${COTRA_WORK:-$ROOT/benchmark}"
 set -uo pipefail
 
-BENCH_DIR="/home/umair/Downloads/CoTRA/benchmark"
 SYN_DIR="${BENCH_DIR}/synthetic_scRNA"
 OUTDIR="${BENCH_DIR}/benchmark_results/scrna_synthetic_v3"
 WARMUP="${BENCH_DIR}/benchmark_results/warmup_scrna_synthetic_v3"
@@ -11,7 +13,7 @@ REPS=5
 SEED=1234
 TRUTH_CLUSTERS=12
 
-cd "$BENCH_DIR" || exit 1
+cd "$SCRIPT_DIR" || exit 1
 mkdir -p "$OUTDIR" "$WARMUP" "$LOGDIR"
 
 export OMP_NUM_THREADS=1

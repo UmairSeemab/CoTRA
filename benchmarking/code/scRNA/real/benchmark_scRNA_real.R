@@ -150,7 +150,8 @@ message("WT cells: ", n_wt)
 message("rd10 cells: ", n_rd10)
 message("PCs calculated: 50")
 message("PCs used downstream: 1:", pcs_downstream)
-message("Target full-dataset validation: 16 clusters (0-15)")
+s6_reference_clusters <- 17L  # Descriptive reference for the 10,430-cell benchmark only
+message("Table S6 reference for 10,430 cells: ", s6_reference_clusters, " clusters")
 message("Thread mode: single-thread constrained")
 
 logenv <- new.env(parent = emptyenv())
@@ -232,6 +233,7 @@ tryCatch({
   seu <- measure_step("pca", {
     Seurat::RunPCA(
       seu,
+      seed.use = seed,
       assay = "RNA",
       features = features,
       npcs = npcs,
@@ -307,6 +309,7 @@ if (identical(status, "success")) {
       markers <- measure_step("find_all_markers_inferred_clusters", {
         Seurat::FindAllMarkers(
           seu,
+          random.seed = seed,
           assay = "RNA",
           only.pos = TRUE,
           test.use = "wilcox",
@@ -362,8 +365,8 @@ summary <- data.frame(
   marker_elapsed_seconds = as.numeric(marker_elapsed),
   total_core_plus_marker_seconds = as.numeric(total_elapsed),
   inferred_louvain_clusters = n_clusters,
-  full_dataset_expected_clusters = if (n_cells == (4478L + 5952L)) 16L else NA_integer_,
-  full_dataset_cluster_match = if (n_cells == (4478L + 5952L)) n_clusters == 16L else NA,
+  full_dataset_expected_clusters = if (n_cells == (4478L + 5952L)) s6_reference_clusters else NA_integer_,
+  full_dataset_cluster_match = if (n_cells == (4478L + 5952L)) n_clusters == s6_reference_clusters else NA,
   marker_rows = if (!is.null(markers)) nrow(markers) else NA_integer_,
   significant_marker_rows_padj_0_05 =
     if (!is.null(markers) && "p_val_adj" %in% names(markers)) {
@@ -430,8 +433,8 @@ message("Marker rows: ", ifelse(is.null(markers), 0L, nrow(markers)))
 
 if (n_cells == 10430L) {
   message(
-    "Full-dataset 16-cluster validation: ",
-    ifelse(n_clusters == 16L, "MATCH", "NO MATCH")
+    "Full dataset vs Table S6 cluster count: ",
+    ifelse(n_clusters == s6_reference_clusters, "MATCH", "NO MATCH")
   )
 }
 

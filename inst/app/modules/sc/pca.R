@@ -666,6 +666,7 @@ mod_sc_pca_server <- function(id, seurat_r, sc_state = NULL) {
         seu <- tryCatch(
           Seurat::RunPCA(
             seu,
+            seed.use = 1234L,
             assay = assay,
             features = features,
             npcs = max_pcs,
@@ -684,6 +685,7 @@ mod_sc_pca_server <- function(id, seurat_r, sc_state = NULL) {
         elbow <- make_elbow_plot(var_df, rec)
         
         seu@misc$CoTRA_pca <- list(
+          random_seed = 1234L,
           assay = assay,
           features = features,
           n_features = length(features),

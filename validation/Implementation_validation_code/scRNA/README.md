@@ -1,56 +1,11 @@
-# scRNA-seq implementation-validation code
+# Single-cell validation inputs
 
-This folder reproduces the S8 CoTRA versus direct Seurat concordance analysis.
+Use the two H5 files under data/scRNA, WT first and vehicle rd10 second. Follow the [GUI settings](../../v1.2.0-candidate/README.md#gui-comparison-settings) with seed 1234, PCA input, no QC filtering and no batch adjustment. For the [clean Docker comparison](../README.md), copy the following fresh files into exports at the repository root.
 
-## Required biological test inputs
+| GUI output | Filename for the validator |
+|---|---|
+| Cell assignments CSV | assignments.csv |
+| All cluster markers CSV | markers.csv |
+| Clustering session RDS | clustering.rds |
 
-- `GSM7474906_Wild_Type_non_treated_feature_bc_matrix.h5`
-- `GSM7474907_Rd10_Female_vehicle_feature_bc_matrix.h5`
-
-## Required CoTRA validation exports
-
-- `CoTRA_cluster_assignments_20260906_161659.csv`
-- `CoTRA_all_cluster_markers_20260906_161825.csv`
-- `CoTRA_scRNA_Clustering_session_20260906_161609.rds`
-
-The large RDS is required only to recover the CoTRA Seurat object for direct HVG
-and PCA concordance checks. It does not need to be distributed as an S8 output
-file if the validation can be rerun from CoTRA.
-
-## Direct Seurat settings
-
-- LogNormalize, scale factor 10,000
-- 2,000 HVGs using `vst`
-- ScaleData on HVGs
-- 50 PCs calculated
-- PCs 1-7 used downstream
-- FindNeighbors `k.param = 20`
-- Louvain algorithm 1
-- resolution 0.5
-- random seed 1234
-- FindAllMarkers with Wilcoxon
-- `only.pos = TRUE`
-- `min.pct = 0.10`
-- `logfc.threshold = 0.25`
-- `max.cells.per.ident = 500`
-
-## Metrics
-
-- input gene/cell equality
-- cluster number
-- adjusted Rand index
-- normalized mutual information
-- HVG intersection/Jaccard
-- PCA concordance for PCs 1-7
-- marker gene-cluster pair Jaccard
-- significant marker pair Jaccard
-- marker log2FC Pearson/Spearman correlation
-
-## Run
-
-```bash
-chmod +x run_scRNA_Seurat_validation.sh
-./run_scRNA_Seurat_validation.sh
-```
-
-Edit file paths near the top of the runner if needed.
+For the separate general-purpose wrapper, set COTRA_CLUSTERS, COTRA_MARKERS and COTRA_SESSION to their absolute file paths. Set COTRA_WORK to a new output directory and run bash run_scRNA_Seurat_validation.sh from this directory.

@@ -1,3 +1,42 @@
+cotra_pair_design <- function(info, meta = NULL, vars = character(), continuous = character()) {
+  ids <- as.character(info$Sample)
+  if (anyNA(ids) || any(!nzchar(ids)) || anyDuplicated(ids))
+    stop("Check for missing or duplicate sample IDs in the groups.")
+  g <- info$Group
+  if (!is.factor(g) || nlevels(g) != 2 || anyNA(g) || any(table(g) == 0))
+    stop("Select two nonempty groups.")
+  d <- data.frame(group = g, row.names = ids)
+  if (!is.null(meta)) {
+    if (anyDuplicated(names(meta)) || !"Sample" %in% names(meta))
+      stop("Use unique headers and a Sample column.")
+    key <- trimws(as.character(meta[["Sample"]]))
+    if (anyNA(key) || any(!nzchar(key)) || anyDuplicated(key))
+      stop("Metadata sample IDs must be unique and nonempty.")
+    if (!all(ids %in% key)) stop("Missing metadata for ", paste(setdiff(ids,key), collapse=", "))
+    if (!length(vars) || !all(vars %in% names(meta)) ||
+        any(!grepl("^[A-Za-z][A-Za-z0-9_]*$", vars)) ||
+        any(make.names(vars) != vars) || any(tolower(vars) %in% c("group","condition","sample")))
+      stop("Choose covariates with simple, valid R names. Groups come from CoTRA.")
+    for (v in vars) {
+      z <- trimws(as.character(meta[[v]][match(ids,key)]))
+      if (anyNA(z) || any(!nzchar(z))) stop("Missing values in ",v)
+      if (v %in% continuous) {
+        z <- suppressWarnings(as.numeric(z))
+        if (any(!is.finite(z))) stop("Invalid numeric value in ",v)
+      } else z <- factor(z)
+      if (length(unique(z)) < 2) stop("No variation in ",v)
+      d[[v]] <- z
+    }
+  } else vars <- character()
+  f <- stats::reformulate(c(vars,"group"),env=baseenv())
+  x <- stats::model.matrix(f,d,contrasts.arg=list(group="contr.treatment"))
+  if (qr(x)$rank < ncol(x)) stop("Confounded or redundant terms. Remove a covariate.")
+  if (nrow(x) <= ncol(x)) stop("No residual degrees of freedom. Reduce the model.")
+  k <- which(attr(x,"assign") == length(vars)+1L)
+  stopifnot(length(k)==1L, all(x[,k] == as.integer(g==levels(g)[2])))
+  list(data=d, formula=f, matrix=x, coef=k)
+}
+
 # ==========================================================
 # modules/bulk/de_analysis.R
 # Differential expression analysis using grouped samples only
@@ -82,6 +121,13 @@ mod_bulk_de_ui <- function(id) {
       column(3, uiOutput(ns("ref_group_ui"))),
       column(3, uiOutput(ns("comp_group_ui")))
     ),
+    checkboxInput(ns("adjust"), "Adjust for covariates", FALSE),
+    conditionalPanel(condition="input.adjust", ns=ns,
+      helpText("Keep group assignments in CoTRA. Upload one row per sample with Sample and covariate columns. Terms are categorical unless marked continuous. Only the two selected groups are fitted."),
+      fileInput(ns("cov_file"),"Sample metadata CSV",accept=".csv"),
+      uiOutput(ns("cov_choices"))
+    ),
+    verbatimTextOutput(ns("design_preview")),
     
     br(),
     
@@ -658,7 +704,7 @@ mod_bulk_de_server <- function(id, bulk_data, groups) {
         })
       )
       
-      out <- out[!duplicated(out$Sample), , drop = FALSE]
+      validate(need(!anyDuplicated(out$Sample), "Assign each sample to only one group."))
       rownames(out) <- out$Sample
       out
     })
@@ -724,7 +770,46 @@ mod_bulk_de_server <- function(id, bulk_data, groups) {
       )
     })
     
+    cov_data <- reactive({
+      req(input$cov_file)
+      read.csv(input$cov_file$datapath, colClasses="character", check.names=FALSE,
+               row.names=NULL, stringsAsFactors=FALSE, fileEncoding="UTF-8-BOM")
+    })
+    output$cov_choices <- renderUI({
+      choices <- names(cov_data())
+      choices <- choices[!tolower(choices) %in% c("sample","group","condition")]
+      tagList(
+        checkboxGroupInput(ns("cov_vars"),"Adjust for", choices),
+        checkboxGroupInput(ns("cov_numeric"),"Treat as continuous (selected terms only)", choices)
+      )
+    })
+    pair_design <- reactive({
+      info <- comparison_data()$sample_info
+      if (!isTRUE(input$adjust)) return(cotra_pair_design(info))
+      if (is.null(input$cov_file)) stop("Upload a metadata CSV.")
+      cotra_pair_design(info,cov_data(),input$cov_vars,input$cov_numeric)
+    })
+    output$design_preview <- renderText({
+      tryCatch({
+        z <- pair_design()
+        paste(deparse(z$formula), "|", nrow(z$matrix), "samples | residual df",
+              nrow(z$matrix)-ncol(z$matrix), "|", input$comp_group,"vs",input$ref_group)
+      },error=function(e) conditionMessage(e))
+    })
+    observeEvent(list(comparison_data(), input$method, input$adjust, input$cov_file,
+                      input$cov_vars, input$cov_numeric, input$species), {
+      if (!is.null(rv$results)) {
+        rv$results <- NULL
+        rv$metadata <- NULL
+        output$status <- renderText("Design or input changed. Run DE analysis again.")
+      }
+    }, ignoreInit=TRUE, priority=100)
     observeEvent(input$run_de, {
+      model <- tryCatch(pair_design(), error=function(e) {
+        showNotification(conditionMessage(e),type="error")
+        NULL
+      })
+      req(model)
       req(comparison_data())
       
       dat <- comparison_data()
@@ -746,13 +831,13 @@ mod_bulk_de_server <- function(id, bulk_data, groups) {
       res_df <- NULL
       
       if (identical(input$method, "DESeq2")) {
-        coldata <- data.frame(group = sample_info$Group)
+        coldata <- model$data
         rownames(coldata) <- sample_info$Sample
         
         dds <- DESeq2::DESeqDataSetFromMatrix(
           countData = round(as.matrix(raw_mat)),
           colData = coldata,
-          design = ~ group
+          design = model$formula
         )
         
         keep <- rowSums(DESeq2::counts(dds) >= 10) >= 2
@@ -783,7 +868,9 @@ mod_bulk_de_server <- function(id, bulk_data, groups) {
           group = sample_info$Group
         )
         
-        keep <- edgeR::filterByExpr(y, group = sample_info$Group)
+        keep <- if (isTRUE(input$adjust)) {
+          edgeR::filterByExpr(y, design = model$matrix)
+        } else edgeR::filterByExpr(y, group = sample_info$Group)
         
         validate(
           need(sum(keep) >= 2, "Too few genes passed count filtering for edgeR.")
@@ -792,19 +879,23 @@ mod_bulk_de_server <- function(id, bulk_data, groups) {
         y <- y[keep, , keep.lib.sizes = FALSE]
         y <- edgeR::calcNormFactors(y)
         
-        design <- model.matrix(
-          ~ group,
-          data = data.frame(group = sample_info$Group)
-        )
+        design <- model$matrix
         
         y <- edgeR::estimateDisp(y, design)
         fit <- edgeR::glmQLFit(y, design)
-        test <- edgeR::glmQLFTest(fit, coef = 2)
+        test <- edgeR::glmQLFTest(fit, coef = model$coef)
         tab <- edgeR::topTags(test, n = Inf)$table
         
         res_df <- as.data.frame(tab)
         res_df$gene <- rownames(res_df)
-        res_df$baseMean <- rowMeans(edgeR::cpm(y, log = FALSE))
+        # topTags sorts rows. Match normalized mean CPM to the exported gene ID.
+        mean_cpm <- rowMeans(edgeR::cpm(y, normalized.lib.sizes = TRUE, log = FALSE))
+        if (is.null(names(mean_cpm)) || anyNA(names(mean_cpm)) ||
+            anyDuplicated(names(mean_cpm)) || anyDuplicated(res_df$gene) ||
+            !setequal(res_df$gene, names(mean_cpm))) {
+          stop('Cannot align mean CPM with edgeR result gene IDs.')
+        }
+        res_df$baseMean <- unname(mean_cpm[res_df$gene])
         res_df$lfc <- res_df$logFC
         res_df$pvalue <- res_df$PValue
         res_df$padj <- res_df$FDR
@@ -818,13 +909,12 @@ mod_bulk_de_server <- function(id, bulk_data, groups) {
       res_df$pvalue[is.na(res_df$pvalue)] <- 1
       res_df$lfc[is.na(res_df$lfc)] <- 0
       
-      res_df$significant <- abs(res_df$lfc) >= fc_cut() & res_df$padj <= p_cut()
-      
       res_df <- res_df[order(res_df$padj, -abs(res_df$lfc)), , drop = FALSE]
       
       rv$results <- res_df
       
       rv$metadata <- list(
+        design_matrix = model$matrix,
         species = input$species,
         method = input$method,
         reference_group = input$ref_group,
@@ -837,14 +927,18 @@ mod_bulk_de_server <- function(id, bulk_data, groups) {
         paste0(
           "DE complete. ",
           nrow(res_df), " genes tested. ",
-          sum(abs(res_df$lfc) >= fc_cut() & res_df$padj <= p_cut(), na.rm = TRUE),
+          sum(de_full()$significant, na.rm = TRUE),
           " genes pass current thresholds."
         )
       })
     })
     
     de_full <- reactive({
-      rv$results
+      # Keep fitted statistics fixed and classify genes using the live cutoffs.
+      df <- rv$results
+      if (is.null(df)) return(NULL)
+      df$significant <- abs(df$lfc) >= fc_cut() & df$padj <= p_cut()
+      df
     })
     
     de_sig <- reactive({
@@ -854,7 +948,7 @@ mod_bulk_de_server <- function(id, bulk_data, groups) {
         return(NULL)
       }
       
-      df <- df[abs(df$lfc) >= fc_cut() & df$padj <= p_cut(), , drop = FALSE]
+      df <- df[df$significant, , drop = FALSE]
       df
     })
     
@@ -937,7 +1031,7 @@ mod_bulk_de_server <- function(id, bulk_data, groups) {
       )
       
       df$plot_group <- ifelse(
-        df$padj <= p_cut() & abs(df$lfc) >= fc_cut(),
+        df$significant,
         "Significant",
         "Not significant"
       )
@@ -978,7 +1072,7 @@ mod_bulk_de_server <- function(id, bulk_data, groups) {
       )
       
       df$plot_group <- ifelse(
-        df$padj <= p_cut() & abs(df$lfc) >= fc_cut(),
+        df$significant,
         "Significant",
         "Not significant"
       )
@@ -1401,6 +1495,6 @@ mod_bulk_de_server <- function(id, bulk_data, groups) {
       }
     )
     
-    return(reactive(rv$results))
+    return(de_full)
   })
 }

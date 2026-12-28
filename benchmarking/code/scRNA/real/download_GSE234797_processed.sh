@@ -1,7 +1,10 @@
 #!/usr/bin/env bash
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+ROOT="$(cd "$SCRIPT_DIR/../../../.." && pwd)"
+BENCH_DIR="${COTRA_WORK:-$ROOT/benchmark}"
 set -euo pipefail
 
-OUTDIR="/home/umair/Downloads/CoTRA/data/scRNA/GSE234797_processed"
+OUTDIR="$ROOT/data/scRNA/GSE234797_processed"
 BASE="https://ftp.ncbi.nlm.nih.gov/geo/series/GSE234nnn/GSE234797/suppl"
 
 mkdir -p "$OUTDIR"

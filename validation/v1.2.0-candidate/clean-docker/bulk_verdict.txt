@@ -1,0 +1,23 @@
+PASS DESeq2 runs 5
+  CoTRA_genes_tested 19982
+  Scripted_genes_tested 19982
+  Matched_genes 19982
+  CoTRA_significant_genes 2518
+  Scripted_significant_genes 2518
+  Significant_set_intersection 2518
+  Numeric_outside_tolerance 0
+  Discordant_calls 0
+  Direction_concordance 1
+  Maximum_absolute_numeric_difference_after_CoTRA_postprocessing 5.23868948221207e-10
+PASS edgeR runs 5
+  CoTRA_genes_tested 18922
+  Scripted_genes_tested 18922
+  Matched_genes 18922
+  CoTRA_significant_genes 2326
+  Scripted_significant_genes 2326
+  Significant_set_intersection 2326
+  Numeric_outside_tolerance 0
+  Discordant_calls 0
+  Direction_concordance 1
+  Maximum_absolute_numeric_difference_after_CoTRA_postprocessing 1.81898940354586e-11
+PASS 10O-F same-image bulk comparisons

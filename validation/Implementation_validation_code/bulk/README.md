@@ -1,43 +1,10 @@
-# Bulk implementation-validation code
+# Bulk validation inputs
 
-This folder reproduces the S7 CoTRA bulk implementation-concordance analysis.
+Load data/bulkRNA/raw_gene_counts.tsv with the tab separator and normalization set to None. Assign the four WT samples first, then the eight rd10 samples, keeping file order. Select mouse, WT reference, rd10 comparison and no covariates. Use adjusted P ≤ 0.05 and absolute log2 fold change ≥ 1. Clear the gene search before downloading all results for each method.
 
-## Required inputs
+- BulkDE_AllResults_rd10_vs_WT_DESeq2.csv
+- BulkDE_AllResults_rd10_vs_WT_edgeR.csv
 
-1. `raw_gene_counts.tsv`
-2. CoTRA full DESeq2 export:
-   `BulkDE_AllResults_rd10_vs_WT_DESeq2.csv`
-3. CoTRA full edgeR export:
-   `BulkDE_AllResults_rd10_vs_WT_edgeR.csv`
+Use the [Docker commands](../README.md) to reproduce the clean-image test. The validator writes Table_S8_Bulk_Implementation_Concordance.csv and run_level_concordance.csv. The S8 in the generated bulk filename is a legacy naming inconsistency. The original bulk supplement was S7.
 
-## What the script does
-
-`validate_bulk_concordance.R`:
-
-- reads the same retinal raw-count matrix used by CoTRA;
-- identifies WT and rd10 samples;
-- reruns DESeq2 directly using the current CoTRA filtering and contrast;
-- reruns edgeR directly using the current CoTRA filtering and QL workflow;
-- applies the same significance thresholds;
-- documents the CoTRA DESeq2 `NA -> 1` p/padj post-processing;
-- compares tested genes, significant genes, log2FC, significance direction,
-  Jaccard overlap, and exact numeric concordance;
-- repeats the scripted comparison five times;
-- recreates the machine-readable S7 summary and run-level files.
-
-## Run
-
-```bash
-chmod +x run_bulk_validation.sh
-./run_bulk_validation.sh
-```
-
-Edit paths near the top of the shell script if required.
-
-## Main outputs
-
-- `Table_S7_Bulk_Implementation_Concordance.csv`
-- `run_level_concordance.csv`
-- `direct_DESeq2_results.csv`
-- `direct_edgeR_results.csv`
-- `validation_sessionInfo.txt`
+For the separate single-threaded wrapper, set COTRA_DESEQ2 and COTRA_EDGER to the absolute export paths, set COTRA_WORK to a new output directory and run bash run_bulk_validation.sh from this directory.

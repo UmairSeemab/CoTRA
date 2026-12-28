@@ -25,8 +25,9 @@ if (!requireNamespace("remotes", quietly = TRUE)) {
 # Install CoTRA itself first without its large Suggests dependency stack.
 # CoTRA::install_cotra_dependencies() then installs the analysis stack in a
 # controlled order and performs the macOS system-library checks when needed.
-remotes::install_github(
-  "UmairSeemab/CoTRA",
+stopifnot(file.exists("DESCRIPTION"), read.dcf("DESCRIPTION")[1, "Package"] == "CoTRA")
+remotes::install_local(
+  ".",
   dependencies = FALSE,
   upgrade = "never",
   force = TRUE
