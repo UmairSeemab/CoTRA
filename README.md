@@ -8,7 +8,7 @@ CoTRA (Comprehensive Toolbox for RNA Sequencing Data Analysis) is an R/Shiny app
 
 To open the channel in a new tab from GitHub, use Ctrl+click on Windows or Linux, or Command+click on macOS.
 
-## Version 1.2.0 candidate
+## Version 1.2.0
 
 See the [container tests and version comparison](validation/v1.2.0-candidate/README.md). The validation used local images. The registry tag `latest` and GitHub default branch can change. Check the installed version with `packageVersion("CoTRA")`. For reproducibility record the source commit, image digest when available, package versions, settings and seed. The current single-cell defaults use 1234. Record any overrides.
 
